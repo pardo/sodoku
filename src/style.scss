@@ -1,0 +1,161 @@
+@use 'sass:color';
+
+$font: #dbdbdb;
+$active: #cb392d;
+$active-darker: color.adjust($active, $lightness: -15%);
+$accent: #ae2230;
+$border-lighter: #5e242d;
+$bg: #3c1b20;
+$border: color.adjust(#251216, $lightness: -5%);
+$highlight: color.adjust(color.adjust($border-lighter, $hue: 50deg), $lightness: 20%);
+$mark-font: #f6f6f6;
+$text-shadow: #000;
+$font-error: #ff0b26;
+
+// One "unit" is the size of a pencil-mark slot; the board is ~30 units wide
+// and shrinks to fit narrow screens.
+:root {
+  --u: min(1.4rem, calc((100vw - 1.5rem) / 31));
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: $bg;
+  color: $font;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.75rem;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem 1rem;
+
+  button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: none;
+    padding: 0.25rem;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      color: color.adjust($font, $lightness: 10%);
+      text-shadow: 0 0 5px #2c3e50;
+    }
+  }
+}
+
+.victory {
+  min-height: 1.5em;
+  margin: 0.25rem 0;
+  font-weight: bold;
+  letter-spacing: 0.2em;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+}
+
+.block {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  border: 0.1rem solid $border;
+}
+
+.cell {
+  display: grid;
+  grid-template-columns: var(--u) calc(var(--u) * 1.2) var(--u);
+  grid-template-rows: var(--u) calc(var(--u) * 1.2) var(--u);
+  background: $active-darker;
+  border: 0.1rem solid $border-lighter;
+
+  &.active {
+    border-color: $highlight;
+  }
+
+  &.editable {
+    background: $active;
+  }
+
+  > * {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .mark {
+    font: inherit;
+    font-size: calc(var(--u) * 0.6);
+    color: $mark-font;
+    text-shadow: 0 0 3px $text-shadow;
+    background: none;
+    border: none;
+    padding: 0;
+  }
+
+  .number {
+    font-size: calc(var(--u) * 1.2);
+  }
+
+  &.filled .mark {
+    color: transparent;
+    text-shadow: none;
+  }
+
+  .disabled {
+    color: #000;
+    text-shadow: none;
+  }
+}
+
+@mixin number-hover {
+  cursor: pointer;
+  transition: all 0.3s;
+  background: $font;
+  color: $accent;
+  border-radius: 0.2rem;
+}
+
+.cell.editable .number:hover {
+  @include number-hover;
+}
+
+.picker,
+.cell.editable:not(.filled) {
+  .mark:hover:not(.disabled) {
+    @include number-hover;
+  }
+}
+
+.picker {
+  background: $active;
+  // The picker shows 9 numbers in the same 3x3 grid as the cell.
+  .mark {
+    font-size: calc(var(--u) * 0.75);
+    cursor: pointer;
+  }
+}
+
+.error {
+  color: $font-error;
+  text-shadow: 0 0 2px $text-shadow;
+}
