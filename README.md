@@ -6,11 +6,16 @@ Live at: https://pardo.github.io/sodoku/
 
 ## Features
 
-- Endless puzzles generated in the browser, each with a unique solution
+- Endless puzzles generated in the browser, each with a unique solution, in four
+  difficulties graded by the techniques needed to solve them:
+  - **Easy**: singles only, 36+ clues
+  - **Medium**: singles only, as few clues as possible
+  - **Hard**: needs locked candidates or naked/hidden pairs
+  - **Expert**: needs triples, X-wing, swordfish or XY-wing
 - Pencil marks: tap the small slots around a cell to note candidates
 - Conflicting numbers are highlighted; solving the board shows a victory message
 - The whole game (numbers and marks) is kept in the URL, so you can share or bookmark a board
-- Optional real-time co-op over Firebase Realtime Database (see below)
+- Play together in real time: peer to peer, no account or server needed
 
 ## Development
 
@@ -31,17 +36,10 @@ npm run build
 Pushing to `master` triggers `.github/workflows/deploy.yml`, which builds the
 app and deploys it to GitHub Pages.
 
-## Multiplayer (optional)
+## Playing together
 
-The **Connect** button shows only when the build has a Firebase Realtime
-Database configured. Set these as repository variables (Settings → Secrets and
-variables → Actions → Variables), or in a `.env.local` file for local
-development:
-
-```
-VITE_FIREBASE_API_KEY=...
-VITE_FIREBASE_PROJECT_ID=...
-VITE_FIREBASE_DATABASE_URL=https://<project>.firebaseio.com
-```
-
-The database needs read/write access to `matchs/*` and `positions/*`.
+**Play together** creates a room and adds `?room=CODE` to the address; share
+that link and everyone who opens it joins the same board, seeing each other's
+moves and cursors. Connections are peer to peer over WebRTC using
+[Trystero](https://github.com/dmotz/trystero), which finds peers through public
+Nostr relays, so there is no backend to run. It needs https (or localhost).

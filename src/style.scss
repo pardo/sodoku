@@ -41,13 +41,15 @@ body {
   padding: 0.75rem;
 }
 
-.toolbar {
+.toolbar,
+.room {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.5rem 1rem;
 
-  button {
+  button,
+  select {
     font: inherit;
     color: inherit;
     background: none;
@@ -55,7 +57,12 @@ body {
     padding: 0.25rem;
     cursor: pointer;
 
-    &:hover,
+    &:disabled {
+      opacity: 0.6;
+      cursor: progress;
+    }
+
+    &:hover:not(:disabled),
     &:focus-visible {
       color: color.adjust($font, $lightness: 10%);
       text-shadow: 0 0 5px #2c3e50;
@@ -63,10 +70,30 @@ body {
   }
 }
 
-.victory {
+select {
+  border: 1px solid $border-lighter;
+  border-radius: 0.25rem;
+  background: $bg;
+}
+
+.room {
+  align-items: center;
+  margin-top: 0.25rem;
+  font-size: 0.9rem;
+}
+
+.room-error {
+  margin: 0.25rem 0;
+  color: color.adjust($font-error, $lightness: 15%);
+}
+
+.status {
   min-height: 1.5em;
   margin: 0.25rem 0;
-  font-weight: bold;
+  opacity: 0.85;
+}
+
+.victory {
   letter-spacing: 0.2em;
 }
 

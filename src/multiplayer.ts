@@ -1,120 +1,159 @@
-import { ref as vueRef, watch } from 'vue'
-import type { Database, Unsubscribe } from 'firebase/database'
-import { deserialize, serialize, state } from './store'
+import { reactive, watch } from 'vue'
+import type { MessageAction, Room } from 'trystero'
+import { deserialize, localChangeListeners, serialize, setMark, setNumber, state, type Cell, type LocalChange } from './store'
 
 /**
- * Real-time co-op over Firebase Realtime Database.
- * Enabled only when VITE_FIREBASE_DATABASE_URL is set at build time; the SDK is
- * loaded on demand so it stays out of the main bundle.
+ * Real-time co-op, peer to peer over WebRTC (Trystero, signalling through public
+ * Nostr relays): no server or API keys. Players share a `?room=CODE` link.
+ *
+ * Messages:
+ *   hello  {board, synced}  sent to every peer that joins. A player who opened a
+ *          room link (not yet synced) adopts the board of one who is. When both
+ *          sides are synced and differ (e.g. after a dropped connection), the peer
+ *          with the lower id wins, so everyone ends up on the same board.
+ *   state  {board}          the whole board was replaced (new game or reset)
+ *   cell   {i, v}           a number was set or cleared
+ *   mark   {i, s, v}        a pencil mark was set or cleared
+ *   cursor {i}              the cell this player is pointing at
  */
-const config = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-  databaseURL: import.meta.env.VITE_FIREBASE_DATABASE_URL
+type Message =
+  | { t: 'hello', board: string, synced: boolean }
+  | { t: 'state', board: string }
+  | { t: 'cell', i: number, v: Cell }
+  | { t: 'mark', i: number, s: number, v: Cell }
+  | { t: 'cursor', i: number }
+
+const APP_ID = 'pardo-sodoku-v1'
+const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+
+export const room = reactive({
+  code: null as string | null,
+  peers: [] as string[],
+  error: null as string | null
+})
+
+let current: { room: Room, action: MessageAction<Message>, selfId: string } | null = null
+let synced = false
+
+export function randomRoomCode (n = 5): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(n)), b => ALPHABET[b % ALPHABET.length]).join('')
 }
 
-export const multiplayerEnabled = Boolean(config.databaseURL)
-export const matchName = vueRef<string | null>(null)
-
-const playerId = (() => {
-  let id = localStorage.getItem('soduku')
-  if (!id) {
-    id = crypto.randomUUID()
-    localStorage.setItem('soduku', id)
-  }
-  return id
-})()
-
-let db: Database | null = null
-let unsubscribers: Unsubscribe[] = []
-let lastSynced: string | null = null
-let sendPosition: ((index: number) => void) | null = null
-
-async function database () {
-  if (!db) {
-    const [{ initializeApp }, { getDatabase }] = await Promise.all([
-      import('firebase/app'),
-      import('firebase/database')
-    ])
-    db = getDatabase(initializeApp(config))
-  }
-  return db
+/** The `?room=` code in the page URL, if any. */
+export function roomFromUrl (): string | null {
+  const code = new URLSearchParams(location.search).get('room')?.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  return code || null
 }
 
-function throttle<T extends unknown[]> (fn: (...args: T) => void, wait: number) {
-  let timer: ReturnType<typeof setTimeout> | null = null
-  let pending: T | null = null
-  return (...args: T) => {
-    pending = args
-    if (timer) return
-    fn(...args)
-    pending = null
-    timer = setTimeout(function flush () {
-      timer = null
-      if (pending) {
-        fn(...pending)
-        pending = null
-        timer = setTimeout(flush, wait)
-      }
-    }, wait)
+function setUrlRoom (code: string | null) {
+  const url = new URL(location.href)
+  if (code) url.searchParams.set('room', code)
+  else url.searchParams.delete('room')
+  history.replaceState(history.state, '', url)
+}
+
+export function shareLink (): string {
+  const url = new URL(location.href)
+  url.hash = ''
+  return url.toString()
+}
+
+const isCell = (v: unknown): v is Cell => v === null || (Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 9)
+const isIndex = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 81
+
+function adopt (board: unknown) {
+  if (typeof board !== 'string' || board === serialize()) return
+  try { deserialize(board) } catch { /* ignore malformed boards */ }
+}
+
+function receive (msg: Message, peerId: string) {
+  if (!current || !msg || typeof msg !== 'object') return
+  switch (msg.t) {
+    case 'hello':
+      if ((!synced && msg.synced) || (synced === Boolean(msg.synced) && peerId < current.selfId)) adopt(msg.board)
+      synced = true
+      return
+    case 'state':
+      synced = true
+      return adopt(msg.board)
+    case 'cell':
+      if (isIndex(msg.i) && isCell(msg.v)) setNumber(msg.i, msg.v, true)
+      return
+    case 'mark':
+      if (isIndex(msg.i) && isCell(msg.v) && Number.isInteger(msg.s)) setMark(msg.i, msg.s, msg.v, true)
+      return
+    case 'cursor':
+      if (isIndex(msg.i)) state.remoteHovered = { ...state.remoteHovered, [peerId]: msg.i }
   }
 }
 
-export async function connect (name: string) {
-  disconnect()
-  state.loading = true
-  const { ref, get, set, onValue, onDisconnect } = await import('firebase/database')
-  const database_ = await database()
-  const matchRef = ref(database_, `matchs/${name}`)
-  const positionsRef = ref(database_, `positions/${name}`)
-  const myPositionRef = ref(database_, `positions/${name}/${playerId}`)
+function forward (change: LocalChange) {
+  if (!current) return
+  current.action.send(change.t === 'state' ? { t: 'state', board: serialize() } : change)
+}
+
+/**
+ * Joins a room. `host` is true for the player who created it: their board is the
+ * one others adopt.
+ */
+export async function join (code: string, host: boolean) {
+  leave()
+  room.error = null
+  // Trystero needs WebCrypto, which browsers only enable on https or localhost.
+  if (!window.isSecureContext) {
+    room.error = 'Playing together needs the https version of this page.'
+    return
+  }
   try {
-    const existing = (await get(matchRef)).val()
-    if (typeof existing === 'string') {
-      try { deserialize(existing) } catch { /* keep current board */ }
-    }
-    lastSynced = existing
-    matchName.value = name
-    sendPosition = throttle((index: number) => { set(myPositionRef, index) }, 500)
-    onDisconnect(myPositionRef).remove()
-    set(myPositionRef, state.hoveredIndex)
-    unsubscribers = [
-      onValue(matchRef, snapshot => {
-        const value = snapshot.val()
-        if (typeof value === 'string' && value !== serialize()) {
-          lastSynced = value
-          try { deserialize(value) } catch { /* ignore malformed remote state */ }
-        }
-      }),
-      onValue(positionsRef, snapshot => {
-        const positions = { ...(snapshot.val() ?? {}) } as Record<string, number>
-        delete positions[playerId]
-        state.remoteHovered = positions
-      })
-    ]
-  } finally {
-    state.loading = false
+    // Loaded on demand: most players never open a room.
+    const { joinRoom } = await import('trystero')
+    const r = joinRoom({ appId: APP_ID }, code)
+    const action = r.makeAction<Message>('msg')
+    const joined = { room: r, action, selfId: '' }
+    current = joined
+    synced = host
+    room.code = code
+    setUrlRoom(code)
+    action.onMessage((msg, context) => receive(msg, context.peerId))
+    r.onPeerJoin(({ peerId }) => {
+      if (!room.peers.includes(peerId)) room.peers.push(peerId)
+      action.send({ t: 'hello', board: serialize(), synced })
+      action.send({ t: 'cursor', i: state.hoveredIndex })
+    })
+    r.onPeerLeave(({ peerId }) => {
+      room.peers = room.peers.filter(p => p !== peerId)
+      const { [peerId]: _, ...rest } = state.remoteHovered
+      state.remoteHovered = rest
+    })
+    localChangeListeners.add(forward)
+    joined.selfId = (await r.getSelf()).peerId
+  } catch (err) {
+    leave()
+    room.error = `Could not open the room: ${(err as Error).message}`
   }
-  await sync()
 }
 
-export function disconnect () {
-  unsubscribers.forEach(unsubscribe => unsubscribe())
-  unsubscribers = []
-  sendPosition = null
-  matchName.value = null
-  lastSynced = null
+export function leave () {
+  localChangeListeners.delete(forward)
+  current?.room.leave()
+  current = null
+  room.code = null
+  room.peers = []
   state.remoteHovered = {}
+  setUrlRoom(null)
 }
 
-/** Pushes the local board to the match, if connected and it changed. */
-export async function sync () {
-  if (!matchName.value || !db || state.loading) return
-  const current = serialize()
-  if (current === lastSynced) return
-  lastSynced = current
-  const { ref, set } = await import('firebase/database')
-  await set(ref(db, `matchs/${matchName.value}`), current)
-}
+let lastCursor = 0
+let cursorTimer: ReturnType<typeof setTimeout> | null = null
 
-watch(() => state.hoveredIndex, index => sendPosition?.(index))
+// Share where this player is pointing, at most a few times per second.
+watch(() => state.hoveredIndex, () => {
+  if (!current || cursorTimer) return
+  const send = () => {
+    cursorTimer = null
+    lastCursor = Date.now()
+    current?.action.send({ t: 'cursor', i: state.hoveredIndex })
+  }
+  const wait = Math.max(0, 150 - (Date.now() - lastCursor))
+  cursorTimer = setTimeout(send, wait)
+})

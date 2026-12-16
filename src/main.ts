@@ -2,7 +2,7 @@ import { createApp, watch } from 'vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
 import App from './App.vue'
 import { deserialize, newGame, serialize, state } from './store'
-import { sync } from './multiplayer'
+import { join, roomFromUrl } from './multiplayer'
 import './style.scss'
 
 // The app has a single screen; routes only carry the board state.
@@ -17,30 +17,35 @@ const router = createRouter({
   ]
 })
 
-const app = createApp(App).use(router)
+createApp(App).use(router).mount('#app')
 
-router.isReady().then(() => {
+async function start () {
+  await router.isReady()
   const saved = router.currentRoute.value.params.state
-  try {
-    if (typeof saved === 'string' && saved) deserialize(saved)
-    else newGame()
-  } catch {
-    newGame()
+  let loaded = false
+  if (typeof saved === 'string' && saved) {
+    try {
+      deserialize(saved)
+      loaded = true
+    } catch { /* fall back to a new game */ }
   }
+  if (!loaded) await newGame()
   state.loading = false
 
-  // Keep the URL (shareable) and the multiplayer match in step with the board.
+  // Keep the URL in step with the board, so it can be bookmarked or shared.
   watch(() => [state.board, state.marks], () => {
-    if (state.loading) return
     router.replace({ name: 'home-with-state', params: { state: serialize() } })
-    sync()
   }, { deep: true })
 
   // Load a share link pasted into an already open tab.
-  watch(() => router.currentRoute.value.params.state, saved => {
-    if (typeof saved !== 'string' || saved === serialize()) return
-    try { deserialize(saved) } catch { /* ignore malformed links */ }
+  watch(() => router.currentRoute.value.params.state, link => {
+    if (typeof link !== 'string' || link === serialize()) return
+    try { deserialize(link) } catch { /* ignore malformed links */ }
   })
-})
 
-app.mount('#app')
+  // Opened a "play together" link: join the room and pick up its board.
+  const code = roomFromUrl()
+  if (code) join(code, false)
+}
+
+start()
