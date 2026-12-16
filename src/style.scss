@@ -2,20 +2,24 @@
 
 $font: #dbdbdb;
 $active: #cb392d;
-$active-darker: color.adjust($active, $lightness: -15%);
+$given: color.adjust($active, $lightness: -15%);
 $accent: #ae2230;
 $border-lighter: #5e242d;
 $bg: #3c1b20;
 $border: color.adjust(#251216, $lightness: -5%);
-$highlight: color.adjust(color.adjust($border-lighter, $hue: 50deg), $lightness: 20%);
-$mark-font: #f6f6f6;
+$entered: #fff1c9;
 $text-shadow: #000;
 $font-error: #ff0b26;
+$remote: #7fd1ff;
 
-// One "unit" is the size of a pencil-mark slot; the board is ~30 units wide
-// and shrinks to fit narrow screens.
+// The board fills the width on phones, and leaves room for the pad on short screens.
 :root {
-  --u: min(1.4rem, calc((100vw - 1.5rem) / 31));
+  --size: min(calc(100vw - 1rem), 32rem, calc(100svh - 15rem));
+  --cell: calc(var(--size) / 9);
+}
+
+@media (max-height: 420px) {
+  :root { --size: min(calc(100vw - 1rem), 32rem, calc(100svh - 6rem)); }
 }
 
 * {
@@ -24,7 +28,7 @@ $font-error: #ff0b26;
 
 body {
   margin: 0;
-  min-height: 100vh;
+  min-height: 100svh;
   background: $bg;
   color: $font;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -34,11 +38,17 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+button {
+  font: inherit;
+  color: inherit;
+  touch-action: manipulation;
+}
+
 .app {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 0.75rem;
+  padding: 0.5rem;
 }
 
 .toolbar,
@@ -46,7 +56,7 @@ body {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 0.5rem 1rem;
+  gap: 0.25rem 1rem;
 
   button,
   select {
@@ -54,7 +64,7 @@ body {
     color: inherit;
     background: none;
     border: none;
-    padding: 0.25rem;
+    padding: 0.4rem 0.25rem;
     cursor: pointer;
 
     &:disabled {
@@ -78,7 +88,6 @@ select {
 
 .room {
   align-items: center;
-  margin-top: 0.25rem;
   font-size: 0.9rem;
 }
 
@@ -89,7 +98,7 @@ select {
 
 .status {
   min-height: 1.5em;
-  margin: 0.25rem 0;
+  margin: 0.1rem 0 0.4rem;
   opacity: 0.85;
 }
 
@@ -97,92 +106,236 @@ select {
   letter-spacing: 0.2em;
 }
 
+// --- Board -----------------------------------------------------------------
+
 .board {
   display: grid;
-  grid-template-columns: repeat(3, auto);
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  width: var(--size);
+  height: var(--size);
+  border: 2px solid $border;
+  background: $border;
+  gap: 2px;
 }
 
 .block {
   display: grid;
-  grid-template-columns: repeat(3, auto);
-  border: 0.1rem solid $border;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 1px;
+  background: $border-lighter;
 }
 
 .cell {
-  display: grid;
-  grid-template-columns: var(--u) calc(var(--u) * 1.2) var(--u);
-  grid-template-rows: var(--u) calc(var(--u) * 1.2) var(--u);
-  background: $active-darker;
-  border: 0.1rem solid $border-lighter;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: $active;
+  color: $entered;
+  cursor: pointer;
+  // Overlay used for highlights, so they work on both cell colours.
+  box-shadow: inset 0 0 0 100vmax var(--tint, transparent);
 
-  &.active {
-    border-color: $highlight;
+  &.given {
+    background: $given;
+    color: $font;
   }
 
-  &.editable {
-    background: $active;
+  &.related { --tint: rgba(255, 255, 255, 0.1); }
+  &.same { --tint: rgba(255, 214, 120, 0.3); }
+
+  &.selected {
+    --tint: transparent;
+    background: $font;
+    color: $accent;
+
+    .notes { color: $accent; text-shadow: none; }
   }
 
-  > * {
-    display: flex;
-    align-items: center;
-    justify-content: center;
+  &.remote::after {
+    content: '';
+    position: absolute;
+    inset: 2px;
+    border: 2px dashed $remote;
+    border-radius: 3px;
+    pointer-events: none;
   }
 
-  .mark {
-    font: inherit;
-    font-size: calc(var(--u) * 0.6);
-    color: $mark-font;
-    text-shadow: 0 0 3px $text-shadow;
-    background: none;
-    border: none;
-    padding: 0;
+  &.error {
+    --tint: rgba(0, 0, 0, 0.4);
+
+    .number {
+      color: #ff5a6a;
+      text-shadow: 0 0 2px $text-shadow;
+    }
   }
 
-  .number {
-    font-size: calc(var(--u) * 1.2);
-  }
+  &.selected.error { --tint: transparent; }
 
-  &.filled .mark {
-    color: transparent;
+  &.selected.error .number {
+    color: $font-error;
     text-shadow: none;
   }
 
-  .disabled {
+  &:focus-visible {
+    outline: 2px solid $remote;
+    outline-offset: -2px;
+  }
+}
+
+.number {
+  font-size: calc(var(--cell) * 0.6);
+  line-height: 1;
+}
+
+.notes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: 100%;
+  height: 100%;
+  padding: 6%;
+  font-size: calc(var(--cell) * 0.26);
+  line-height: 1;
+  color: #fff;
+  text-shadow: 0 0 2px $text-shadow;
+
+  span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 2px;
+  }
+
+  .match {
+    background: rgba(255, 214, 120, 0.55);
     color: #000;
     text-shadow: none;
   }
 }
 
-@mixin number-hover {
-  cursor: pointer;
-  transition: all 0.3s;
-  background: $font;
-  color: $accent;
-  border-radius: 0.2rem;
-}
+// --- Number pad ------------------------------------------------------------
 
-.cell.editable .number:hover {
-  @include number-hover;
-}
+.pad {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: var(--size);
+  min-width: 18rem;
+  margin-top: 0.75rem;
 
-.picker,
-.cell.editable:not(.filled) {
-  .mark:hover:not(.disabled) {
-    @include number-hover;
-  }
-}
-
-.picker {
-  background: $active;
-  // The picker shows 9 numbers in the same 3x3 grid as the cell.
-  .mark {
-    font-size: calc(var(--u) * 0.75);
+  button {
+    border: none;
+    border-radius: 0.5rem;
     cursor: pointer;
+    transition: background 0.15s, opacity 0.15s;
+
+    &:disabled {
+      cursor: default;
+      opacity: 0.45;
+    }
   }
 }
 
-.error {
-  color: $font-error;
-  text-shadow: 0 0 2px $text-shadow;
+.digits {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 0.25rem;
+}
+
+.digit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 3.6rem;
+  padding: 0;
+  background: $active;
+  color: $entered;
+
+  .value {
+    font-size: 1.6rem;
+    line-height: 1;
+  }
+
+  .left {
+    font-size: 0.65rem;
+    opacity: 0.75;
+    margin-top: 0.2rem;
+  }
+
+  // In note mode the digits look like pencil marks.
+  &.notes {
+    background: $given;
+
+    .value {
+      font-size: 1.1rem;
+      align-self: flex-start;
+      margin-left: 22%;
+    }
+  }
+
+  &.done:not(:disabled) {
+    opacity: 0.4;
+  }
+
+  &:active:not(:disabled) {
+    background: $font;
+    color: $accent;
+  }
+}
+
+.tools {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+
+  button {
+    height: 2.9rem;
+    background: rgba(255, 255, 255, 0.08);
+
+    &:active:not(:disabled) {
+      background: rgba(255, 255, 255, 0.2);
+    }
+  }
+
+  button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+
+  .icon {
+    font-size: 1.15rem;
+  }
+
+  .badge {
+    font-size: 0.65rem;
+    padding: 0.1rem 0.3rem;
+    border-radius: 0.25rem;
+    background: rgba(0, 0, 0, 0.25);
+  }
+
+  .toggle.on {
+    background: $font;
+    color: $accent;
+  }
+}
+
+@media (hover: hover) {
+  .cell:not(.selected):hover {
+    --tint: rgba(255, 255, 255, 0.18);
+  }
+
+  .digit:hover:not(:disabled) {
+    filter: brightness(1.12);
+  }
 }

@@ -1,12 +1,29 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import SudokuBoard from './components/SudokuBoard.vue'
-import { isVictory, newGame, resetBoard, state } from './store'
+import NumberPad from './components/NumberPad.vue'
+import { erase, input, isVictory, moveSelection, newGame, resetBoard, state, undo } from './store'
 import { DIFFICULTIES, gradeLabel, type Difficulty } from './sudoku'
 import { join, leave, randomRoomCode, room, shareLink } from './multiplayer'
 
+const ARROWS: Record<string, [number, number]> = {
+  ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1]
+}
+
+// Keyboard: arrows move, 1-9 enter (Shift or Alt for a note), Backspace erases,
+// N toggles notes, Ctrl/Cmd+Z undoes, Escape deselects.
 window.addEventListener('keydown', event => {
-  if (event.key === 'Escape') state.pickerIndex = null
+  if (event.target instanceof Element && event.target.closest('select, input')) return
+  const digit = /^Digit([1-9])$/.exec(event.code)?.[1] ?? /^Numpad([1-9])$/.exec(event.code)?.[1]
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') undo()
+  else if (event.ctrlKey || event.metaKey) return
+  else if (digit) input(Number(digit), state.noteMode !== (event.shiftKey || event.altKey))
+  else if (ARROWS[event.key]) moveSelection(...ARROWS[event.key])
+  else if (event.key === 'Backspace' || event.key === 'Delete' || event.key === '0') erase()
+  else if (event.key.toLowerCase() === 'n') state.noteMode = !state.noteMode
+  else if (event.key === 'Escape') state.selected = null
+  else return
+  event.preventDefault()
 })
 
 const copied = ref(false)
@@ -62,6 +79,9 @@ async function share () {
       <strong v-if="isVictory" class="victory">VICTORY</strong>
       <span v-else-if="state.level">{{ gradeLabel(state.level, state.editable.filter(e => !e).length) }}</span>
     </p>
-    <SudokuBoard v-if="!state.loading" />
+    <template v-if="!state.loading">
+      <SudokuBoard />
+      <NumberPad />
+    </template>
   </main>
 </template>

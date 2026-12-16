@@ -1,6 +1,6 @@
 import { reactive, watch } from 'vue'
 import type { MessageAction, Room } from 'trystero'
-import { deserialize, localChangeListeners, serialize, setMark, setNumber, state, type Cell, type LocalChange } from './store'
+import { deserialize, localChangeListeners, serialize, setNotes, setNumber, state, type Cell, type LocalChange } from './store'
 
 /**
  * Real-time co-op, peer to peer over WebRTC (Trystero, signalling through public
@@ -13,17 +13,18 @@ import { deserialize, localChangeListeners, serialize, setMark, setNumber, state
  *          with the lower id wins, so everyone ends up on the same board.
  *   state  {board}          the whole board was replaced (new game or reset)
  *   cell   {i, v}           a number was set or cleared
- *   mark   {i, s, v}        a pencil mark was set or cleared
- *   cursor {i}              the cell this player is pointing at
+ *   notes  {i, m}           a cell's notes changed (m: 9-bit mask, bit d-1 = digit d)
+ *   cursor {i}              the cell this player has selected (-1 for none)
  */
 type Message =
   | { t: 'hello', board: string, synced: boolean }
   | { t: 'state', board: string }
   | { t: 'cell', i: number, v: Cell }
-  | { t: 'mark', i: number, s: number, v: Cell }
+  | { t: 'notes', i: number, m: number }
   | { t: 'cursor', i: number }
 
-const APP_ID = 'pardo-sodoku-v1'
+// Bump when the messages change, so old and new versions never share a room.
+const APP_ID = 'pardo-sodoku-v2'
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 export const room = reactive({
@@ -79,11 +80,13 @@ function receive (msg: Message, peerId: string) {
     case 'cell':
       if (isIndex(msg.i) && isCell(msg.v)) setNumber(msg.i, msg.v, true)
       return
-    case 'mark':
-      if (isIndex(msg.i) && isCell(msg.v) && Number.isInteger(msg.s)) setMark(msg.i, msg.s, msg.v, true)
+    case 'notes':
+      if (isIndex(msg.i) && Number.isInteger(msg.m)) setNotes(msg.i, msg.m, true)
       return
-    case 'cursor':
-      if (isIndex(msg.i)) state.remoteHovered = { ...state.remoteHovered, [peerId]: msg.i }
+    case 'cursor': {
+      const { [peerId]: _, ...others } = state.remoteSelected
+      state.remoteSelected = isIndex(msg.i) ? { ...others, [peerId]: msg.i } : others
+    }
   }
 }
 
@@ -118,12 +121,12 @@ export async function join (code: string, host: boolean) {
     r.onPeerJoin(({ peerId }) => {
       if (!room.peers.includes(peerId)) room.peers.push(peerId)
       action.send({ t: 'hello', board: serialize(), synced })
-      action.send({ t: 'cursor', i: state.hoveredIndex })
+      action.send({ t: 'cursor', i: state.selected ?? -1 })
     })
     r.onPeerLeave(({ peerId }) => {
       room.peers = room.peers.filter(p => p !== peerId)
-      const { [peerId]: _, ...rest } = state.remoteHovered
-      state.remoteHovered = rest
+      const { [peerId]: _, ...rest } = state.remoteSelected
+      state.remoteSelected = rest
     })
     localChangeListeners.add(forward)
     joined.selfId = (await r.getSelf()).peerId
@@ -139,20 +142,20 @@ export function leave () {
   current = null
   room.code = null
   room.peers = []
-  state.remoteHovered = {}
+  state.remoteSelected = {}
   setUrlRoom(null)
 }
 
 let lastCursor = 0
 let cursorTimer: ReturnType<typeof setTimeout> | null = null
 
-// Share where this player is pointing, at most a few times per second.
-watch(() => state.hoveredIndex, () => {
+// Share which cell this player has selected, at most a few times per second.
+watch(() => state.selected, () => {
   if (!current || cursorTimer) return
   const send = () => {
     cursorTimer = null
     lastCursor = Date.now()
-    current?.action.send({ t: 'cursor', i: state.hoveredIndex })
+    current?.action.send({ t: 'cursor', i: state.selected ?? -1 })
   }
   const wait = Math.max(0, 150 - (Date.now() - lastCursor))
   cursorTimer = setTimeout(send, wait)

@@ -12,7 +12,12 @@ Live at: https://pardo.github.io/sodoku/
   - **Medium**: singles only, as few clues as possible
   - **Hard**: needs locked candidates or naked/hidden pairs
   - **Expert**: needs triples, X-wing, swordfish or XY-wing
-- Pencil marks: tap the small slots around a cell to note candidates
+- Touch-friendly input: tap a cell, then a big number pad; the cell's row, column,
+  box and matching digits are highlighted, and each digit shows how many are left
+- Notes (pencil marks) mode, with notes cleared automatically when you place a
+  number that rules them out; undo and erase
+- Keyboard: arrows to move, 1-9 to enter (Shift+digit for a note), Backspace to
+  erase, N to toggle notes, Ctrl/Cmd+Z to undo
 - Conflicting numbers are highlighted; solving the board shows a victory message
 - The whole game (numbers and marks) is kept in the URL, so you can share or bookmark a board
 - Play together in real time: peer to peer, no account or server needed

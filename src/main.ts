@@ -33,7 +33,7 @@ async function start () {
   state.loading = false
 
   // Keep the URL in step with the board, so it can be bookmarked or shared.
-  watch(() => [state.board, state.marks], () => {
+  watch(() => [state.board, state.notes], () => {
     router.replace({ name: 'home-with-state', params: { state: serialize() } })
   }, { deep: true })
 

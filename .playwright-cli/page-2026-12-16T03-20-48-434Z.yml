@@ -1,0 +1,11 @@
+- main [ref=f5e3]:
+  - navigation [ref=f5e4]:
+    - combobox "Difficulty" [disabled] [ref=f5e5]:
+      - option "Easy"
+      - option "Medium" [selected]
+      - option "Hard"
+      - option "Expert"
+    - button "Generating…" [disabled] [ref=f5e6]
+    - button "Reset" [ref=f5e7] [cursor=pointer]
+    - button "Play together" [ref=f5e8] [cursor=pointer]
+  - paragraph

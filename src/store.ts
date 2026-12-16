@@ -1,48 +1,56 @@
-import { computed, reactive } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { DIFFICULTIES, ratePuzzle, type Difficulty, type Level, type Puzzle } from './sudoku'
 
 export type Cell = number | null
-/** Pencil marks for one cell: 8 slots around the centre number. */
-export type Marks = Cell[]
 
-const emptyMarks = (): Marks => Array(8).fill(null)
+/**
+ * Indexes are column-major: index = col * 9 + row (kept for share-link compatibility).
+ * Notes (pencil marks) are a 9-bit mask per cell: bit d-1 set means digit d is noted.
+ */
+export const colOf = (i: number) => Math.floor(i / 9)
+export const rowOf = (i: number) => i % 9
+export const boxOf = (i: number) => Math.floor(colOf(i) / 3) * 3 + Math.floor(rowOf(i) / 3)
+export const indexAt = (row: number, col: number) => col * 9 + row
+const bit = (digit: number) => 1 << (digit - 1)
 
-/** Indexes are column-major: index = col * 9 + row (kept for share-link compatibility). */
-function peersOf (index: number): number[][] {
-  const col = Math.floor(index / 9)
-  const row = index % 9
-  const colCells = Array.from({ length: 9 }, (_, r) => col * 9 + r)
-  const rowCells = Array.from({ length: 9 }, (_, c) => c * 9 + row)
+function unitsOf (index: number): number[][] {
+  const col = colOf(index)
+  const row = rowOf(index)
+  const colCells = Array.from({ length: 9 }, (_, r) => indexAt(r, col))
+  const rowCells = Array.from({ length: 9 }, (_, c) => indexAt(row, c))
   const bc = col - (col % 3)
   const br = row - (row % 3)
-  const blockCells = [0, 1, 2].flatMap(dc => [0, 1, 2].map(dr => (bc + dc) * 9 + br + dr))
-  return [colCells, rowCells, blockCells]
+  const boxCells = [0, 1, 2].flatMap(dc => [0, 1, 2].map(dr => indexAt(br + dr, bc + dc)))
+  return [colCells, rowCells, boxCells]
 }
 
-const PEERS = Array.from({ length: 81 }, (_, i) => peersOf(i))
+const UNITS = Array.from({ length: 81 }, (_, i) => unitsOf(i))
+/** Cells sharing a row, column or box with each cell. */
+export const PEERS = UNITS.map((units, i) => new Set(units.flat().filter(p => p !== i)))
 
 export const state = reactive({
   loading: true,
   board: [] as Cell[],
   editable: [] as boolean[],
-  marks: [] as Marks[],
-  /** Cell whose number picker is open. */
-  pickerIndex: null as number | null,
+  notes: [] as number[],
+  /** The selected cell, which the number pad writes to. */
+  selected: null as number | null,
+  /** When on, the number pad toggles notes instead of setting numbers. */
+  noteMode: false,
   /** Difficulty chosen for new games. */
   difficulty: loadDifficulty(),
   /** Grade of the current puzzle (null if it has no unique solution). */
   level: null as Level | null,
   /** A new puzzle is being generated. */
   generating: false,
-  hoveredIndex: 0,
-  /** Hovered cell of every other player in the match, keyed by player id. */
-  remoteHovered: {} as Record<string, number>
+  /** Selected cell of every other player in the room, keyed by peer id. */
+  remoteSelected: {} as Record<string, number>
 })
 
 export function hasError (index: number): boolean {
   const number = state.board[index]
   if (number === null) return false
-  return PEERS[index].some(unit => unit.filter(i => state.board[i] === number).length > 1)
+  return UNITS[index].some(unit => unit.filter(i => state.board[i] === number).length > 1)
 }
 
 export const isVictory = computed(() =>
@@ -51,9 +59,14 @@ export const isVictory = computed(() =>
   state.board.every((_, i) => !hasError(i))
 )
 
-export const hoveredIndexes = computed(() =>
-  [state.hoveredIndex, ...Object.values(state.remoteHovered)]
-)
+/** How many of each digit are on the board (index 1-9). */
+export const digitCounts = computed(() => {
+  const counts: number[] = Array(10).fill(0)
+  for (const v of state.board) if (v) counts[v]++
+  return counts
+})
+
+export const hasNote = (index: number, digit: number) => (state.notes[index] & bit(digit)) !== 0
 
 function loadDifficulty (): Difficulty {
   const saved = localStorage.getItem('sodoku:difficulty')
@@ -62,22 +75,38 @@ function loadDifficulty (): Difficulty {
 
 /**
  * Changes made by this player, for multiplayer to forward. `state` means the whole
- * board was replaced (new game or reset); `cell` and `mark` are single moves.
+ * board was replaced (new game or reset); `cell` and `notes` are single moves.
  */
 export type LocalChange =
   | { t: 'state' }
   | { t: 'cell', i: number, v: Cell }
-  | { t: 'mark', i: number, s: number, v: Cell }
+  | { t: 'notes', i: number, m: number }
 
 export const localChangeListeners = new Set<(change: LocalChange) => void>()
 const emit = (change: LocalChange) => localChangeListeners.forEach(listener => listener(change))
 
-function setBoard (board: Cell[], editable: boolean[], marks?: Marks[], level?: Level | null) {
+/** Local actions, newest last; each holds the previous contents of every cell it changed. */
+type Snapshot = { i: number, number: Cell, notes: number }
+const undoStack: Snapshot[][] = []
+export const undoCount = ref(0)
+
+function pushUndo (cells: number[]) {
+  undoStack.push(cells.map(i => ({ i, number: state.board[i], notes: state.notes[i] })))
+  if (undoStack.length > 500) undoStack.shift()
+  undoCount.value = undoStack.length
+}
+
+function clearUndo () {
+  undoStack.length = 0
+  undoCount.value = 0
+}
+
+function setBoard (board: Cell[], editable: boolean[], notes?: number[], level?: Level | null) {
   state.board = board
   state.editable = editable
-  state.marks = marks ?? board.map(emptyMarks)
-  state.pickerIndex = null
+  state.notes = notes ?? board.map(() => 0)
   state.level = level !== undefined ? level : ratePuzzle(board.map((v, i) => (editable[i] ? null : v)))
+  clearUndo()
 }
 
 let worker: Worker | null = null
@@ -93,6 +122,7 @@ export function newGame (difficulty: Difficulty = state.difficulty): Promise<voi
     w.onmessage = (event: MessageEvent<Puzzle>) => {
       const { puzzle, level } = event.data
       setBoard(puzzle, puzzle.map(v => v === null), undefined, level)
+      state.selected = null
       state.generating = false
       emit({ t: 'state' })
       resolve()
@@ -112,32 +142,86 @@ export function resetBoard () {
 }
 
 export function setNumber (index: number, value: Cell, remote = false) {
-  if (!state.editable[index]) return
+  if (!state.editable[index] || state.board[index] === value) return
   state.board[index] = value
   if (!remote) emit({ t: 'cell', i: index, v: value })
 }
 
-export function setMark (index: number, slot: number, value: Cell, remote = false) {
-  if (!state.editable[index] || slot < 0 || slot > 7) return
-  state.marks[index][slot] = value
-  if (!remote) emit({ t: 'mark', i: index, s: slot, v: value })
+export function setNotes (index: number, mask: number, remote = false) {
+  mask &= 0x1ff
+  if (!state.editable[index] || state.notes[index] === mask) return
+  state.notes[index] = mask
+  if (!remote) emit({ t: 'notes', i: index, m: mask })
+}
+
+/**
+ * Number pad / keyboard input for the selected cell. In note mode it toggles the
+ * note; otherwise it sets the number (or clears it if it is already that number).
+ * Placing a number removes that digit from the notes of the cells it sees.
+ */
+export function input (digit: number, asNote = state.noteMode) {
+  const i = state.selected
+  if (i === null || !state.editable[i]) return
+  if (asNote) {
+    if (state.board[i] !== null) return
+    pushUndo([i])
+    setNotes(i, state.notes[i] ^ bit(digit))
+    return
+  }
+  if (state.board[i] === digit) {
+    pushUndo([i])
+    setNumber(i, null)
+    return
+  }
+  const cleared = [...PEERS[i]].filter(p => state.editable[p] && hasNote(p, digit))
+  pushUndo([i, ...cleared])
+  setNumber(i, digit)
+  for (const p of cleared) setNotes(p, state.notes[p] & ~bit(digit))
+}
+
+/** Clears the selected cell's number, or its notes if it has no number. */
+export function erase () {
+  const i = state.selected
+  if (i === null || !state.editable[i]) return
+  if (state.board[i] === null && !state.notes[i]) return
+  pushUndo([i])
+  if (state.board[i] !== null) setNumber(i, null)
+  else setNotes(i, 0)
+}
+
+export function undo () {
+  const snapshots = undoStack.pop()
+  undoCount.value = undoStack.length
+  if (!snapshots) return
+  for (const { i, number, notes } of snapshots) {
+    setNumber(i, number)
+    setNotes(i, notes)
+  }
+  state.selected = snapshots[0].i
+}
+
+/** Moves the selection with the arrow keys. */
+export function moveSelection (dRow: number, dCol: number) {
+  const i = state.selected ?? indexAt(4, 4)
+  state.selected = indexAt((rowOf(i) + dRow + 9) % 9, (colOf(i) + dCol + 9) % 9)
 }
 
 /**
  * Serialises the game into a compact string used by share links and multiplayer sync.
- * Per cell: optional `!` (given clue), the digit or `.`, then `(xxxxxxxx)` pencil marks if any.
+ * Per cell: optional `!` (given clue), the digit or `.`, then `(digits)` notes if any.
+ * Older links used 8 positional slots padded with dots, e.g. `(1.3.....)`; both parse.
  */
 export function serialize (): string {
   return state.board.map((v, i) => {
-    const marks = '(' + state.marks[i].map(m => m || '.').join('') + ')'
-    return (state.editable[i] ? '' : '!') + (v || '.') + (marks === '(........)' ? '' : marks)
+    const notes = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(d => hasNote(i, d)).join('')
+    return (state.editable[i] ? '' : '!') + (v || '.') + (notes ? `(${notes})` : '')
   }).join('')
 }
 
 export function deserialize (str: string) {
   const board: Cell[] = []
   const editable: boolean[] = []
-  const marks: Marks[] = []
+  const notes: number[] = []
   const chars = [...str]
   let c = chars.shift()
   while (c !== undefined) {
@@ -147,20 +231,19 @@ export function deserialize (str: string) {
     if (c !== '.' && !(n >= 1 && n <= 9)) throw new Error(`Invalid board state: ${str}`)
     board.push(c === '.' ? null : n)
     editable.push(!given)
-    const cellMarks = emptyMarks()
+    let mask = 0
     c = chars.shift()
     if (c === '(') {
-      let slot = 0
       c = chars.shift()
       while (c !== ')' && c !== undefined) {
-        if (c !== '.' && slot < 8) cellMarks[slot] = Number.parseInt(c)
-        slot += 1
+        const d = Number.parseInt(c)
+        if (d >= 1 && d <= 9) mask |= bit(d)
         c = chars.shift()
       }
       c = chars.shift()
     }
-    marks.push(cellMarks)
+    notes.push(mask)
   }
   if (board.length !== 81) throw new Error(`Invalid board state: ${str}`)
-  setBoard(board, editable, marks)
+  setBoard(board, editable, notes)
 }
