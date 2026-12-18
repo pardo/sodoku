@@ -13,6 +13,7 @@ const selectedEditable = computed(() => state.selected !== null && state.editabl
         :key="d"
         type="button"
         class="digit"
+        :data-digit="d"
         :class="{ done: digitCounts[d] >= 9, notes: state.noteMode }"
         :disabled="!selectedEditable"
         @click="input(d)"

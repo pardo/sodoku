@@ -141,6 +141,13 @@ export function resetBoard () {
   emit({ t: 'state' })
 }
 
+/** Called when a player places a number: here from the pad or keyboard, or a peer in the room. */
+export const numberPlacedListeners: ((index: number, digit: number, remote: boolean) => void)[] = []
+
+export function placeNumber (index: number, digit: number, remote: boolean) {
+  for (const listener of numberPlacedListeners) listener(index, digit, remote)
+}
+
 export function setNumber (index: number, value: Cell, remote = false) {
   if (!state.editable[index] || state.board[index] === value) return
   state.board[index] = value
@@ -176,6 +183,7 @@ export function input (digit: number, asNote = state.noteMode) {
   const cleared = [...PEERS[i]].filter(p => state.editable[p] && hasNote(p, digit))
   pushUndo([i, ...cleared])
   setNumber(i, digit)
+  placeNumber(i, digit, false)
   for (const p of cleared) setNotes(p, state.notes[p] & ~bit(digit))
 }
 

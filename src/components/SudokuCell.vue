@@ -25,6 +25,7 @@ const classes = computed(() => ({
     type="button"
     class="cell"
     :class="classes"
+    :data-index="index"
     :aria-label="`Row ${(index % 9) + 1}, column ${Math.floor(index / 9) + 1}: ${number ?? 'empty'}`"
     :aria-pressed="selected"
     @click="state.selected = index"

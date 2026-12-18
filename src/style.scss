@@ -608,3 +608,16 @@ html.exploding .app {
   opacity: 0;
   transform: scale(0.7) translateY(1.5rem);
 }
+
+// --- Placing a number ---------------------------------------------------------
+
+.flying-digit {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 30;
+  line-height: 1;
+  pointer-events: none;
+  text-shadow: 0 0.1em 0.4em rgb(0 0 0 / 0.45), 0 0 0.5em currentColor;
+  will-change: transform;
+}
