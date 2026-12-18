@@ -63,7 +63,7 @@ export function themeVars (t: Theme): Record<string, string> {
     '--bg': t.bg,
     '--border': t.border,
     '--line': t.line,
-    '--cell': t.cell,
+    '--cell-bg': t.cell,
     '--given': t.given,
     '--text': t.text,
     '--entered': t.entered,
