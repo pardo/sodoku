@@ -31,12 +31,15 @@ const classes = computed(() => ({
     @click="state.selected = index"
   >
     <span v-if="number !== null" class="number">{{ number }}</span>
-    <span v-else-if="state.notes[index]" class="notes">
+    <!-- Always there when the cell is empty, so notes can pop in and puff away. -->
+    <span v-else class="notes">
       <span
         v-for="d in 9"
         :key="d"
         :class="{ match: d === selectedNumber && hasNote(index, d) }"
-      >{{ hasNote(index, d) ? d : '' }}</span>
+      >
+        <Transition name="note"><span v-if="hasNote(index, d)">{{ d }}</span></Transition>
+      </span>
     </span>
   </button>
 </template>

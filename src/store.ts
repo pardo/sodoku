@@ -101,12 +101,20 @@ function clearUndo () {
   undoCount.value = 0
 }
 
+/** The givens of the puzzle on the board, to tell a new puzzle from a reset. */
+let currentPuzzle = ''
+
 function setBoard (board: Cell[], editable: boolean[], notes?: number[], level?: Level | null) {
   state.board = board
   state.editable = editable
   state.notes = notes ?? board.map(() => 0)
   state.level = level !== undefined ? level : ratePuzzle(board.map((v, i) => (editable[i] ? null : v)))
   clearUndo()
+  const puzzle = board.map((v, i) => (editable[i] ? '.' : v)).join('')
+  if (puzzle !== currentPuzzle) {
+    currentPuzzle = puzzle
+    gameEvent({ t: 'newPuzzle' })
+  }
 }
 
 let worker: Worker | null = null
@@ -141,12 +149,20 @@ export function resetBoard () {
   emit({ t: 'state' })
 }
 
-/** Called when a player places a number: here from the pad or keyboard, or a peer in the room. */
-export const numberPlacedListeners: ((index: number, digit: number, remote: boolean) => void)[] = []
+/**
+ * Moments the animations and sounds react to. `place` is a number put down here
+ * or by a peer; `undo` is sent before the board changes, so the old digits can
+ * still be found on screen; `newPuzzle` is a different puzzle (not a reset).
+ */
+export type GameEvent =
+  | { t: 'place', i: number, d: number, remote: boolean }
+  | { t: 'note', i: number, d: number, on: boolean }
+  | { t: 'erase', i: number }
+  | { t: 'undo', changes: { i: number, from: Cell, to: Cell }[] }
+  | { t: 'newPuzzle' }
 
-export function placeNumber (index: number, digit: number, remote: boolean) {
-  for (const listener of numberPlacedListeners) listener(index, digit, remote)
-}
+export const gameListeners = new Set<(event: GameEvent) => void>()
+export const gameEvent = (event: GameEvent) => gameListeners.forEach(listener => listener(event))
 
 export function setNumber (index: number, value: Cell, remote = false) {
   if (!state.editable[index] || state.board[index] === value) return
@@ -173,6 +189,7 @@ export function input (digit: number, asNote = state.noteMode) {
     if (state.board[i] !== null) return
     pushUndo([i])
     setNotes(i, state.notes[i] ^ bit(digit))
+    gameEvent({ t: 'note', i, d: digit, on: hasNote(i, digit) })
     return
   }
   if (state.board[i] === digit) {
@@ -183,7 +200,7 @@ export function input (digit: number, asNote = state.noteMode) {
   const cleared = [...PEERS[i]].filter(p => state.editable[p] && hasNote(p, digit))
   pushUndo([i, ...cleared])
   setNumber(i, digit)
-  placeNumber(i, digit, false)
+  gameEvent({ t: 'place', i, d: digit, remote: false })
   for (const p of cleared) setNotes(p, state.notes[p] & ~bit(digit))
 }
 
@@ -193,6 +210,7 @@ export function erase () {
   if (i === null || !state.editable[i]) return
   if (state.board[i] === null && !state.notes[i]) return
   pushUndo([i])
+  gameEvent({ t: 'erase', i })
   if (state.board[i] !== null) setNumber(i, null)
   else setNotes(i, 0)
 }
@@ -201,6 +219,10 @@ export function undo () {
   const snapshots = undoStack.pop()
   undoCount.value = undoStack.length
   if (!snapshots) return
+  gameEvent({
+    t: 'undo',
+    changes: snapshots.filter(({ i, number }) => state.board[i] !== number).map(({ i, number }) => ({ i, from: state.board[i], to: number }))
+  })
   for (const { i, number, notes } of snapshots) {
     setNumber(i, number)
     setNotes(i, notes)

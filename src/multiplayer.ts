@@ -1,6 +1,6 @@
 import { reactive, watch } from 'vue'
 import type { MessageAction, Room } from 'trystero'
-import { deserialize, localChangeListeners, placeNumber, serialize, setNotes, setNumber, state, type Cell, type LocalChange } from './store'
+import { deserialize, gameEvent, localChangeListeners, serialize, setNotes, setNumber, state, type Cell, type LocalChange } from './store'
 
 /**
  * Real-time co-op, peer to peer over WebRTC (Trystero, signalling through public
@@ -81,7 +81,7 @@ function receive (msg: Message, peerId: string) {
       if (isIndex(msg.i) && isCell(msg.v)) {
         const placed = msg.v !== null && state.board[msg.i] !== msg.v && state.editable[msg.i]
         setNumber(msg.i, msg.v, true)
-        if (placed && msg.v !== null) placeNumber(msg.i, msg.v, true)
+        if (placed && msg.v !== null) gameEvent({ t: 'place', i: msg.i, d: msg.v, remote: true })
       }
       return
     case 'notes':

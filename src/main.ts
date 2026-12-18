@@ -4,7 +4,8 @@ import App from './App.vue'
 import { deserialize, newGame, serialize, state } from './store'
 import { join, roomFromUrl } from './multiplayer'
 import './themes'
-import './flight'
+import './effects'
+import './ambient'
 import './style.scss'
 
 // The app has a single screen; routes only carry the board state.

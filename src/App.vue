@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 import SudokuBoard from './components/SudokuBoard.vue'
 import NumberPad from './components/NumberPad.vue'
 import ThemePicker from './components/ThemePicker.vue'
+import { soundOn } from './sound'
 import VictoryCard from './components/VictoryCard.vue'
 import { celebrating, explode, restore } from './victory'
 import { erase, input, isVictory, moveSelection, newGame, resetBoard, state, undo } from './store'
@@ -75,6 +76,9 @@ async function share () {
       <button type="button" @click="resetBoard">Reset</button>
       <button v-if="!room.code" type="button" @click="playTogether">Play together</button>
       <ThemePicker />
+      <button type="button" class="sound-toggle" :aria-pressed="soundOn" :title="soundOn ? 'Mute sound and vibration' : 'Turn on sound and vibration'" @click="soundOn = !soundOn">
+        <span aria-hidden="true">{{ soundOn ? '🔊' : '🔇' }}</span> Sound
+      </button>
     </nav>
 
     <div v-if="room.code" class="room">

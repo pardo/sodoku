@@ -621,3 +621,53 @@ html.exploding .app {
   text-shadow: 0 0.1em 0.4em rgb(0 0 0 / 0.45), 0 0 0.5em currentColor;
   will-change: transform;
 }
+
+// Pencil marks pop in, and puff away when removed or cleared by a placed number.
+.note-enter-active {
+  animation: note-pop 0.28s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.note-leave-active {
+  animation: note-puff 0.35s ease-out forwards;
+}
+
+@keyframes note-pop {
+  from { transform: scale(0); opacity: 0; }
+}
+
+@keyframes note-puff {
+  to { transform: scale(2.2) translateY(-20%); opacity: 0; filter: blur(2px); }
+}
+
+// --- Ambient background -------------------------------------------------------
+
+.ambient {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+
+// CRT themes: faint scanlines and a slow flicker over everything.
+html.ambient-scanlines body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgb(0 0 0 / 0.22) 0 1px, transparent 1px 3px);
+  animation: crt-flicker 4s infinite steps(1);
+}
+
+@keyframes crt-flicker {
+  0%, 100% { opacity: 0.55; }
+  47% { opacity: 0.7; }
+  48% { opacity: 0.45; }
+  72% { opacity: 0.6; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.ambient-scanlines body::after { animation: none; }
+}

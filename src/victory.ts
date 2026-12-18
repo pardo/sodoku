@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { Fireball } from './fireball'
+import { vibrate } from './sound'
 
 /** The "Solved!" card is showing. */
 export const celebrating = ref(false)
@@ -339,9 +340,6 @@ function boom (board: HTMLElement, origin: { x: number, y: number }) {
   )
 }
 
-function vibrate (pattern: number[]) {
-  try { navigator.vibrate?.(pattern) } catch { /* not supported */ }
-}
 
 /** Zoom back in and drop every piece back into place, showing the solved puzzle. */
 function reassemble (app: HTMLElement) {
