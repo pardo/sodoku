@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import SudokuBoard from './components/SudokuBoard.vue'
 import NumberPad from './components/NumberPad.vue'
+import ThemePicker from './components/ThemePicker.vue'
 import { erase, input, isVictory, moveSelection, newGame, resetBoard, state, undo } from './store'
 import { DIFFICULTIES, gradeLabel, type Difficulty } from './sudoku'
 import { join, leave, randomRoomCode, room, shareLink } from './multiplayer'
@@ -63,6 +64,7 @@ async function share () {
       </button>
       <button type="button" @click="resetBoard">Reset</button>
       <button v-if="!room.code" type="button" @click="playTogether">Play together</button>
+      <ThemePicker />
     </nav>
 
     <div v-if="room.code" class="room">

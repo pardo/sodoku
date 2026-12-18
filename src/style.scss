@@ -1,17 +1,3 @@
-@use 'sass:color';
-
-$font: #dbdbdb;
-$active: #cb392d;
-$given: color.adjust($active, $lightness: -15%);
-$accent: #ae2230;
-$border-lighter: #5e242d;
-$bg: #3c1b20;
-$border: color.adjust(#251216, $lightness: -5%);
-$entered: #fff1c9;
-$text-shadow: #000;
-$font-error: #ff0b26;
-$remote: #7fd1ff;
-
 // The board fills the width on phones, and leaves room for the pad on short screens.
 :root {
   --size: min(calc(100vw - 1rem), 32rem, calc(100svh - 15rem));
@@ -28,9 +14,10 @@ $remote: #7fd1ff;
 
 body {
   margin: 0;
+  transition: background 0.2s, color 0.2s;
   min-height: 100svh;
-  background: $bg;
-  color: $font;
+  background: var(--bg);
+  color: var(--text);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -74,16 +61,15 @@ button {
 
     &:hover:not(:disabled),
     &:focus-visible {
-      color: color.adjust($font, $lightness: 10%);
-      text-shadow: 0 0 5px #2c3e50;
+      color: var(--entered);
     }
   }
 }
 
 select {
-  border: 1px solid $border-lighter;
+  border: 1px solid var(--line);
   border-radius: 0.25rem;
-  background: $bg;
+  background: var(--bg);
 }
 
 .room {
@@ -93,7 +79,7 @@ select {
 
 .room-error {
   margin: 0.25rem 0;
-  color: color.adjust($font-error, $lightness: 15%);
+  color: var(--error);
 }
 
 .status {
@@ -114,8 +100,8 @@ select {
   grid-template-rows: repeat(3, 1fr);
   width: var(--size);
   height: var(--size);
-  border: 2px solid $border;
-  background: $border;
+  border: 2px solid var(--border);
+  background: var(--border);
   gap: 2px;
 }
 
@@ -124,7 +110,7 @@ select {
   grid-template-columns: repeat(3, 1fr);
   grid-template-rows: repeat(3, 1fr);
   gap: 1px;
-  background: $border-lighter;
+  background: var(--line);
 }
 
 .cell {
@@ -136,55 +122,55 @@ select {
   padding: 0;
   border: none;
   border-radius: 0;
-  background: $active;
-  color: $entered;
+  background: var(--cell);
+  color: var(--entered);
   cursor: pointer;
   // Overlay used for highlights, so they work on both cell colours.
   box-shadow: inset 0 0 0 100vmax var(--tint, transparent);
 
   &.given {
-    background: $given;
-    color: $font;
+    background: var(--given);
+    color: var(--text);
   }
 
-  &.related { --tint: rgba(255, 255, 255, 0.1); }
-  &.same { --tint: rgba(255, 214, 120, 0.3); }
+  &.related { --tint: var(--related); }
+  &.same { --tint: var(--same); }
 
   &.selected {
     --tint: transparent;
-    background: $font;
-    color: $accent;
+    background: var(--select);
+    color: var(--select-text);
 
-    .notes { color: $accent; text-shadow: none; }
+    .notes { color: var(--select-text); text-shadow: none; }
   }
 
   &.remote::after {
     content: '';
     position: absolute;
     inset: 2px;
-    border: 2px dashed $remote;
+    border: 2px dashed var(--remote);
     border-radius: 3px;
     pointer-events: none;
   }
 
   &.error {
-    --tint: rgba(0, 0, 0, 0.4);
+    --tint: var(--error-tint);
 
     .number {
-      color: #ff5a6a;
-      text-shadow: 0 0 2px $text-shadow;
+      color: var(--error);
+      text-shadow: 0 0 2px var(--shadow);
     }
   }
 
   &.selected.error { --tint: transparent; }
 
   &.selected.error .number {
-    color: $font-error;
+    color: var(--error-sel);
     text-shadow: none;
   }
 
   &:focus-visible {
-    outline: 2px solid $remote;
+    outline: 2px solid var(--remote);
     outline-offset: -2px;
   }
 }
@@ -202,8 +188,8 @@ select {
   padding: 6%;
   font-size: calc(var(--cell) * 0.26);
   line-height: 1;
-  color: #fff;
-  text-shadow: 0 0 2px $text-shadow;
+  color: var(--entered);
+  text-shadow: 0 0 2px var(--shadow);
 
   span {
     display: flex;
@@ -213,8 +199,8 @@ select {
   }
 
   .match {
-    background: rgba(255, 214, 120, 0.55);
-    color: #000;
+    background: var(--match);
+    color: var(--text);
     text-shadow: none;
   }
 }
@@ -255,8 +241,9 @@ select {
   justify-content: center;
   height: 3.6rem;
   padding: 0;
-  background: $active;
-  color: $entered;
+  box-shadow: inset 0 0 0 1px var(--line);
+  background: var(--cell);
+  color: var(--entered);
 
   .value {
     font-size: 1.6rem;
@@ -271,7 +258,7 @@ select {
 
   // In note mode the digits look like pencil marks.
   &.notes {
-    background: $given;
+    background: var(--given);
 
     .value {
       font-size: 1.1rem;
@@ -285,8 +272,8 @@ select {
   }
 
   &:active:not(:disabled) {
-    background: $font;
-    color: $accent;
+    background: var(--select);
+    color: var(--select-text);
   }
 }
 
@@ -297,10 +284,10 @@ select {
 
   button {
     height: 2.9rem;
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--soft);
 
     &:active:not(:disabled) {
-      background: rgba(255, 255, 255, 0.2);
+      background: var(--soft-active);
     }
   }
 
@@ -325,17 +312,170 @@ select {
   }
 
   .toggle.on {
-    background: $font;
-    color: $accent;
+    background: var(--select);
+    color: var(--select-text);
   }
 }
 
 @media (hover: hover) {
   .cell:not(.selected):hover {
-    --tint: rgba(255, 255, 255, 0.18);
+    --tint: var(--hover);
   }
 
   .digit:hover:not(:disabled) {
     filter: brightness(1.12);
+  }
+}
+
+// --- Theme picker ----------------------------------------------------------
+
+.theme-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.theme-dot {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  border: 1px solid var(--text);
+  background: conic-gradient(var(--cell) 0 33%, var(--entered) 0 66%, var(--select) 0);
+}
+
+.theme-dialog {
+  width: min(36rem, 100vw);
+  max-width: 100vw;
+  max-height: min(42rem, 85svh);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+
+  &::backdrop {
+    background: rgb(0 0 0 / 0.45);
+  }
+
+  &[open] {
+    display: flex;
+  }
+}
+
+// Phones: a bottom sheet that leaves the top of the board visible as a live preview.
+@media (max-width: 600px) {
+  .theme-dialog {
+    margin: auto 0 0;
+    max-height: 62svh;
+    border-radius: 1rem 1rem 0 0;
+    border-width: 1px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+.theme-sheet {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 1rem;
+  }
+}
+
+.theme-done {
+  padding: 0.45rem 1rem;
+  border: none;
+  border-radius: 0.5rem;
+  background: var(--select);
+  color: var(--select-text);
+  cursor: pointer;
+}
+
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  gap: 0.75rem;
+  padding: 0.85rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.theme-option {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35rem;
+  padding: 0.4rem;
+  border: 2px solid transparent;
+  border-radius: 0.65rem;
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+
+  &.current {
+    border-color: var(--select);
+    box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--entered);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--remote);
+    outline-offset: 2px;
+  }
+}
+
+.mini-board {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
+  aspect-ratio: 1;
+  border: 2px solid var(--border);
+  background: var(--line);
+}
+
+.mini-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--cell);
+  color: var(--entered);
+  font-size: 0.85rem;
+  box-shadow: inset 0 0 0 100vmax var(--tint, transparent);
+
+  &.given {
+    background: var(--given);
+    color: var(--text);
+  }
+
+  &.related { --tint: var(--related); }
+
+  &.selected {
+    background: var(--select);
+    color: var(--select-text);
+  }
+}
+
+.theme-name {
+  font-size: 0.75rem;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (hover: hover) {
+  .theme-option:hover:not(.current) {
+    border-color: var(--line);
   }
 }

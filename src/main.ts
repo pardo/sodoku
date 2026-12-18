@@ -3,6 +3,7 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 import App from './App.vue'
 import { deserialize, newGame, serialize, state } from './store'
 import { join, roomFromUrl } from './multiplayer'
+import './themes'
 import './style.scss'
 
 // The app has a single screen; routes only carry the board state.
