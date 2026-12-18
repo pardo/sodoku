@@ -1,7 +1,7 @@
 import { deal } from './deal'
 import { digitRect, fly, flyBack, reducedMotion } from './flight'
 import { sfx } from './sound'
-import { digitCounts, gameListeners, hasError, PEERS, state } from './store'
+import { digitCounts, digitTotal, gameListeners, hasError, rules, state } from './store'
 
 const cell = (i: number) => document.querySelector<HTMLElement>(`.cell[data-index="${i}"]`)
 const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
@@ -15,7 +15,7 @@ function conflict (index: number, digit: number) {
     { duration: 420, easing: 'ease-out' }
   )
   const error = css('--error') || '#f33'
-  for (const p of PEERS[index]) {
+  for (const p of rules.value.peers[index]) {
     if (state.board[p] !== digit) continue
     cell(p)?.animate(
       [
@@ -28,12 +28,12 @@ function conflict (index: number, digit: number) {
   }
 }
 
-/** All nine of a digit are in: they pulse together in a wave, and its pad button flips over. */
+/** Every one of a digit is in: they pulse together in a wave, and its pad button flips over. */
 function digitComplete (digit: number) {
   if (reducedMotion()) return
   const cells = state.board.map((v, i) => (v === digit ? i : -1)).filter(i => i >= 0)
-  // Row by row, so the wave runs down the board.
-  cells.sort((a, b) => (a % 9) - (b % 9) || a - b)
+  // Cells are numbered row by row, so the wave runs down the board.
+  const step = Math.min(55, 900 / cells.length)
   const glow = css('--entered') || '#fff'
   cells.forEach((i, n) => {
     cell(i)?.animate(
@@ -42,7 +42,7 @@ function digitComplete (digit: number) {
         { transform: 'scale(1.18)', filter: 'brightness(1.5)', boxShadow: `0 0 18px 2px ${glow}`, zIndex: 1, offset: 0.35 },
         { transform: 'scale(1)', filter: 'brightness(1)', boxShadow: `0 0 0 0 ${glow}`, zIndex: 1 }
       ],
-      { duration: 520, delay: n * 55, easing: 'ease-out' }
+      { duration: 520, delay: n * step, easing: 'ease-out' }
     )
   })
   document.querySelector<HTMLElement>(`.pad .digit[data-digit="${digit}"]`)?.animate(
@@ -59,7 +59,7 @@ gameListeners.add(async event => {
       if (state.board[event.i] !== event.d) return
       if (hasError(event.i)) {
         if (!event.remote) conflict(event.i, event.d)
-      } else if (digitCounts.value[event.d] === 9 && state.board.every((v, i) => v !== event.d || !hasError(i))) {
+      } else if (digitCounts.value[event.d] === digitTotal.value && state.board.every((v, i) => v !== event.d || !hasError(i))) {
         digitComplete(event.d)
       }
       return

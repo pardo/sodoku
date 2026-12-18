@@ -1,16 +1,18 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { rules } from '../store'
 import SudokuCell from './SudokuCell.vue'
+import ClueLayer from './ClueLayer.vue'
 
-// Cell indexes are column-major (index = col * 9 + row); render blocks and cells row by row.
-const blocks = [0, 1, 2].flatMap(br => [0, 1, 2].map(bc =>
-  [0, 1, 2].flatMap(r => [0, 1, 2].map(c => (bc * 3 + c) * 9 + br * 3 + r))
-))
+const cells = computed(() => [...Array(rules.value.shape.count).keys()])
 </script>
 
 <template>
-  <div class="board">
-    <div v-for="(block, b) in blocks" :key="b" class="block">
-      <SudokuCell v-for="index in block" :key="index" :index="index" />
+  <!-- A Samurai is wider than a phone: it scrolls sideways inside this frame. -->
+  <div class="board-frame">
+    <div class="board" :class="`variant-${rules.variant.id}`">
+      <SudokuCell v-for="index in cells" :key="index" :index="index" />
+      <ClueLayer />
     </div>
   </div>
 </template>

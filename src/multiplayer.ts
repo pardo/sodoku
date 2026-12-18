@@ -1,6 +1,6 @@
 import { reactive, watch } from 'vue'
 import type { MessageAction, Room } from 'trystero'
-import { deserialize, gameEvent, localChangeListeners, serialize, setNotes, setNumber, state, type Cell, type LocalChange } from './store'
+import { deserialize, gameEvent, localChangeListeners, rules, serialize, setNotes, setNumber, state, type Cell, type LocalChange } from './store'
 
 /**
  * Real-time co-op, peer to peer over WebRTC (Trystero, signalling through public
@@ -13,7 +13,7 @@ import { deserialize, gameEvent, localChangeListeners, serialize, setNotes, setN
  *          with the lower id wins, so everyone ends up on the same board.
  *   state  {board}          the whole board was replaced (new game or reset)
  *   cell   {i, v}           a number was set or cleared
- *   notes  {i, m}           a cell's notes changed (m: 9-bit mask, bit d-1 = digit d)
+ *   notes  {i, m}           a cell's notes changed (m: mask, bit d-1 = digit d)
  *   cursor {i}              the cell this player has selected (-1 for none)
  */
 type Message =
@@ -24,7 +24,8 @@ type Message =
   | { t: 'cursor', i: number }
 
 // Bump when the messages change, so old and new versions never share a room.
-const APP_ID = 'pardo-sodoku-v2'
+// v3: boards carry their variant and clues (engine/format.ts).
+const APP_ID = 'pardo-sodoku-v3'
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 export const room = reactive({
@@ -59,8 +60,8 @@ export function shareLink (): string {
   return url.toString()
 }
 
-const isCell = (v: unknown): v is Cell => v === null || (Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 9)
-const isIndex = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 81
+const isCell = (v: unknown): v is Cell => v === null || (Number.isInteger(v) && (v as number) >= 1 && (v as number) <= rules.value.size)
+const isIndex = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < state.board.length
 
 function adopt (board: unknown) {
   if (typeof board !== 'string' || board === serialize()) return

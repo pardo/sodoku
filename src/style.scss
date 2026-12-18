@@ -1,11 +1,17 @@
-// The board fills the width on phones, and leaves room for the pad on short screens.
-:root {
-  --size: min(calc(100vw - 1rem), 32rem, calc(100svh - 15rem));
-  --cell: calc(var(--size) / 9);
+// The board fills the width on phones, and leaves room for the pad on short
+// screens. App.vue sets the grid's --cols and --rows, the room for clues
+// outside it (--m-top… in cells), --board-max and --min-cell for each variant.
+.app {
+  --size: min(calc(100vw - 1rem), var(--board-max, 32rem), calc(100svh - 16rem));
+  --span: max(
+    calc(var(--cols, 9) + var(--m-left, 0) + var(--m-right, 0)),
+    calc(var(--rows, 9) + var(--m-top, 0) + var(--m-bottom, 0))
+  );
+  --cell: max(var(--min-cell, 0px), calc(var(--size) / var(--span)));
 }
 
 @media (max-height: 420px) {
-  :root { --size: min(calc(100vw - 1rem), 32rem, calc(100svh - 6rem)); }
+  .app { --size: min(calc(100vw - 1rem), var(--board-max, 32rem), calc(100svh - 6rem)); }
 }
 
 * {
@@ -95,23 +101,32 @@ select {
 
 // --- Board -----------------------------------------------------------------
 
-.board {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(3, 1fr);
-  width: var(--size);
-  height: var(--size);
-  border: 2px solid var(--border);
-  background: var(--border);
-  gap: 2px;
+.rules {
+  max-width: min(32rem, calc(100vw - 1rem));
+  margin: -0.3rem 0 0.5rem;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  text-align: center;
+  opacity: 0.7;
 }
 
-.block {
+// A board wider than the screen (Samurai on a phone) scrolls sideways.
+.board-frame {
+  max-width: calc(100vw - 1rem);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.board {
+  position: relative;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(3, 1fr);
-  gap: 1px;
-  background: var(--line);
+  grid-template-columns: repeat(var(--cols), var(--cell));
+  grid-template-rows: repeat(var(--rows), var(--cell));
+  width: max-content;
+  margin: 0 auto;
+  padding:
+    calc(var(--m-top, 0) * var(--cell)) calc(var(--m-right, 0) * var(--cell))
+    calc(var(--m-bottom, 0) * var(--cell)) calc(var(--m-left, 0) * var(--cell));
 }
 
 .cell {
@@ -122,6 +137,8 @@ select {
   min-width: 0;
   padding: 0;
   border: none;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
   border-radius: 0;
   background: var(--cell-bg);
   color: var(--entered);
@@ -135,6 +152,30 @@ select {
 
     .number { font-weight: 600; }
   }
+
+  // Thick lines between regions and round the outside.
+  &.edge-top { border-top: 2px solid var(--border); }
+  &.edge-left { border-left: 2px solid var(--border); }
+  &.edge-right { border-right: 2px solid var(--border); }
+  &.edge-bottom { border-bottom: 2px solid var(--border); }
+
+  // Windoku's extra boxes.
+  &.shaded:not(.selected) { background-image: linear-gradient(var(--soft), var(--soft)); }
+
+  // Even–Odd marks: a square for even, a circle for odd, behind the digit.
+  &.even::before,
+  &.odd::before {
+    content: '';
+    position: absolute;
+    inset: 16%;
+    background: color-mix(in srgb, currentColor 16%, transparent);
+    pointer-events: none;
+  }
+
+  &.odd::before { border-radius: 50%; }
+
+  // Room for a cage total in the top-left corner.
+  &.labelled .notes { padding-top: 24%; }
 
   &.related { --tint: var(--related); }
   &.same { --tint: var(--same); }
@@ -186,11 +227,11 @@ select {
 
 .notes {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(var(--note-cols, 3), 1fr);
   width: 100%;
   height: 100%;
   padding: 6%;
-  font-size: calc(var(--cell) * 0.28);
+  font-size: calc(var(--cell) * var(--note-font, 0.28));
   font-weight: 500;
   line-height: 1;
   color: var(--entered);
@@ -235,7 +276,7 @@ select {
 
 .digits {
   display: grid;
-  grid-template-columns: repeat(9, 1fr);
+  grid-template-columns: repeat(var(--pad-cols, 9), 1fr);
   gap: 0.25rem;
 }
 
@@ -534,18 +575,6 @@ html.exploding .app {
   pointer-events: none;
 }
 
-.board,
-.block {
-  transition: background 0.4s, border-color 0.4s;
-}
-
-.board.shattered {
-  &,
-  .block {
-    background: transparent;
-    border-color: transparent;
-  }
-}
 
 .victory-card {
   display: flex;
@@ -671,3 +700,92 @@ html.ambient-scanlines body::after {
 @media (prefers-reduced-motion: reduce) {
   html.ambient-scanlines body::after { animation: none; }
 }
+
+// --- Clues drawn over the board (ClueLayer.vue) -------------------------------
+
+.clues {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  color: var(--text);
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: opacity 0.3s;
+
+  text {
+    fill: currentColor;
+    stroke: none;
+    font-family: inherit;
+    font-weight: 600;
+  }
+
+  .diagonal {
+    stroke: currentColor;
+    stroke-width: 0.03;
+    opacity: 0.3;
+  }
+
+  .thermo {
+    opacity: 0.24;
+
+    polyline { stroke: currentColor; stroke-width: 0.26; }
+    circle { fill: currentColor; }
+  }
+
+  .arrow {
+    opacity: 0.55;
+
+    circle,
+    polyline { stroke: currentColor; stroke-width: 0.045; }
+  }
+
+  .cage {
+    path {
+      stroke: currentColor;
+      stroke-width: 0.03;
+      stroke-dasharray: 0.09 0.06;
+      opacity: 0.75;
+    }
+
+    text { font-size: 0.24px; }
+  }
+
+  .edge {
+    circle { stroke-width: 0.03; }
+
+    &.white circle { fill: #f6f6f6; stroke: #222; }
+    &.black circle { fill: #1b1b1b; stroke: #f6f6f6; }
+
+    text {
+      font-size: 0.36px;
+      text-anchor: middle;
+      dominant-baseline: central;
+      paint-order: stroke;
+      stroke: var(--bg);
+      stroke-width: 0.1;
+    }
+
+    polyline {
+      stroke: currentColor;
+      stroke-width: 0.06;
+      filter: drop-shadow(0 0 0.03px var(--bg));
+    }
+  }
+
+  .outside {
+    text {
+      font-size: 0.36px;
+      text-anchor: middle;
+      dominant-baseline: central;
+    }
+
+    polyline { stroke: currentColor; stroke-width: 0.035; opacity: 0.8; }
+  }
+}
+
+// The clues vanish while the board blows apart.
+.board.shattered .clues { opacity: 0; }

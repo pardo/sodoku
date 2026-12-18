@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { digitCounts, erase, input, state, undo, undoCount } from '../store'
+import { symbol } from '../engine/format'
+import { digitCounts, digitTotal, erase, input, rules, state, undo, undoCount } from '../store'
 
 const selectedEditable = computed(() => state.selected !== null && state.editable[state.selected])
 </script>
@@ -9,17 +10,17 @@ const selectedEditable = computed(() => state.selected !== null && state.editabl
   <div class="pad">
     <div class="digits">
       <button
-        v-for="d in 9"
+        v-for="d in rules.size"
         :key="d"
         type="button"
         class="digit"
         :data-digit="d"
-        :class="{ done: digitCounts[d] >= 9, notes: state.noteMode }"
+        :class="{ done: digitCounts[d] >= digitTotal, notes: state.noteMode }"
         :disabled="!selectedEditable"
         @click="input(d)"
       >
-        <span class="value">{{ d }}</span>
-        <span class="left">{{ Math.max(0, 9 - digitCounts[d]) || '✓' }}</span>
+        <span class="value">{{ symbol(d) }}</span>
+        <span class="left">{{ Math.max(0, digitTotal - digitCounts[d]) || '✓' }}</span>
       </button>
     </div>
     <div class="tools">

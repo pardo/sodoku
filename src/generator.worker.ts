@@ -1,8 +1,9 @@
-import { generatePuzzle, type Difficulty } from './sudoku'
+import { generate, type Difficulty } from './engine/generate'
+import type { VariantId } from './engine/variants'
 
 const scope = self as unknown as {
-  onmessage: ((event: MessageEvent<Difficulty>) => void) | null
+  onmessage: ((event: MessageEvent<{ id: number, variant: VariantId, difficulty: Difficulty }>) => void) | null
   postMessage: (message: unknown) => void
 }
 
-scope.onmessage = event => scope.postMessage(generatePuzzle(event.data))
+scope.onmessage = ({ data }) => scope.postMessage({ id: data.id, puzzle: generate(data.variant, data.difficulty) })

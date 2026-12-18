@@ -362,11 +362,13 @@ function reassemble (app: HTMLElement) {
   app.style.transition = 'transform 0.9s cubic-bezier(0.3, 0.8, 0.3, 1)'
   app.style.transform = ''
   const drop = -window.innerHeight * 1.3
+  const rows = 1 + Math.max(0, ...pieces.map(p => Number(p.el.dataset.row) || 0))
   let last = 0
   for (const p of pieces) {
     if (!p.el.isConnected) continue
-    const row = p.el.classList.contains('cell') ? (Number(/Row (\d)/.exec(p.el.getAttribute('aria-label') ?? '')?.[1]) || 0) : 0
-    const delay = 250 + (9 - row) * 70 + rand(0, 160)
+    // The bottom row lands first; big boards drop faster row to row.
+    const row = p.el.classList.contains('cell') ? Number(p.el.dataset.row) || 0 : 0
+    const delay = 250 + (rows - row) * (630 / rows) + rand(0, 160)
     last = Math.max(last, delay)
     p.el.style.transform = ''
     p.el.animate(

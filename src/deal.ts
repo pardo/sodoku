@@ -43,8 +43,7 @@ export async function deal () {
   const deck = { x: centre.x, y: b.top - b.height * 0.25 }
   const cells = [...el.querySelectorAll<HTMLElement>('.cell')].map(cell => {
     const r = cell.getBoundingClientRect()
-    const index = Number(cell.dataset.index)
-    return { cell, x: r.left + r.width / 2, y: r.top + r.height / 2, row: index % 9, col: Math.floor(index / 9) }
+    return { cell, x: r.left + r.width / 2, y: r.top + r.height / 2, row: Number(cell.dataset.row), col: Number(cell.dataset.col) }
   })
 
   // The empty cells ripple out from the middle.
@@ -63,8 +62,10 @@ export async function deal () {
     .map(c => ({ ...c, order: c.row + c.col + rand(0, 3) }))
     .sort((p, q) => p.order - q.order)
   let end = 0
+  // Big boards deal faster, so the whole deal still takes about two seconds.
+  const stagger = Math.min(STAGGER, 1800 / Math.max(1, givens.length))
   givens.forEach((c, n) => {
-    const delay = 120 + n * STAGGER + rand(0, 20)
+    const delay = 120 + n * stagger + rand(0, 20)
     const duration = CARD * rand(0.9, 1.1)
     const dx = deck.x - c.x + rand(-12, 12)
     const dy = deck.y - c.y
