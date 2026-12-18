@@ -88,8 +88,8 @@ async function share () {
     <p v-if="room.error" class="room-error">{{ room.error }}</p>
 
     <p class="status" aria-live="polite">
-      <strong v-if="isVictory" class="victory">VICTORY</strong>
-      <span v-else-if="state.level">{{ gradeLabel(state.level, state.editable.filter(e => !e).length) }}</span>
+      <strong v-if="celebrating" class="victory">VICTORY</strong>
+      <span v-else-if="state.level && !isVictory">{{ gradeLabel(state.level, state.editable.filter(e => !e).length) }}</span>
     </p>
     <template v-if="!state.loading">
       <SudokuBoard />

@@ -495,6 +495,45 @@ html.exploding body {
   overflow: hidden;
 }
 
+// No taps on pieces mid-flight.
+html.exploding .app {
+  pointer-events: none;
+}
+
+// Trails are drawn behind the flying pieces.
+.trails {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+
+html.exploding .app {
+  position: relative;
+  z-index: 1;
+}
+
+.boom-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: #fff;
+  pointer-events: none;
+}
+
+.boom-ring {
+  position: fixed;
+  z-index: 21;
+  width: 40vmin;
+  height: 40vmin;
+  border: 24px solid var(--entered);
+  border-radius: 50%;
+  box-shadow: 0 0 40px var(--entered), inset 0 0 40px var(--entered);
+  pointer-events: none;
+}
+
 .board,
 .block {
   transition: background 0.4s, border-color 0.4s;
