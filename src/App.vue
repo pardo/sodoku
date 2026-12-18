@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import SudokuBoard from './components/SudokuBoard.vue'
 import NumberPad from './components/NumberPad.vue'
 import ThemePicker from './components/ThemePicker.vue'
+import VictoryCard from './components/VictoryCard.vue'
+import { celebrating, explode, restore } from './victory'
 import { erase, input, isVictory, moveSelection, newGame, resetBoard, state, undo } from './store'
 import { DIFFICULTIES, gradeLabel, type Difficulty } from './sudoku'
 import { join, leave, randomRoomCode, room, shareLink } from './multiplayer'
@@ -26,6 +28,14 @@ window.addEventListener('keydown', event => {
   else return
   event.preventDefault()
 })
+
+// Solving the puzzle blows the page apart; leaving the solved state puts it back.
+watch(isVictory, won => {
+  if (!won) return restore()
+  state.selected = null
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  explode()
+}, { flush: 'post' })
 
 const copied = ref(false)
 
@@ -83,7 +93,8 @@ async function share () {
     </p>
     <template v-if="!state.loading">
       <SudokuBoard />
-      <NumberPad />
+      <VictoryCard v-if="celebrating" />
+      <NumberPad v-else />
     </template>
   </main>
 </template>

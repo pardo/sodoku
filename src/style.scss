@@ -486,3 +486,86 @@ select {
     border-color: var(--line);
   }
 }
+
+// --- Victory -----------------------------------------------------------------
+
+// While the pieces fly, nothing scrolls and only the pieces are drawn.
+html.exploding,
+html.exploding body {
+  overflow: hidden;
+}
+
+.board,
+.block {
+  transition: background 0.4s, border-color 0.4s;
+}
+
+.board.shattered {
+  &,
+  .block {
+    background: transparent;
+    border-color: transparent;
+  }
+}
+
+.victory-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.75rem;
+  width: var(--size);
+  min-width: 18rem;
+  margin-top: 0.75rem;
+  text-align: center;
+
+  h2 {
+    margin: 0;
+    font-size: 2.2rem;
+    line-height: 1.1;
+    font-weight: 600;
+    color: var(--entered);
+  }
+
+  p {
+    margin: 0 0 0.25rem;
+    opacity: 0.85;
+  }
+
+  select,
+  button {
+    height: 3rem;
+    font: inherit;
+    border-radius: 0.6rem;
+  }
+
+  select {
+    padding: 0 0.75rem;
+    color: inherit;
+    border: 1px solid var(--line);
+    background: var(--bg);
+  }
+
+  button {
+    border: none;
+    background: var(--select);
+    color: var(--select-text);
+    font-weight: 600;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.7;
+      cursor: progress;
+    }
+  }
+}
+
+.victory-enter-active,
+.victory-appear-active {
+  transition: opacity 0.5s ease-out 0.9s, transform 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) 0.9s;
+}
+
+.victory-enter-from,
+.victory-appear-from {
+  opacity: 0;
+  transform: scale(0.7) translateY(1.5rem);
+}
