@@ -515,11 +515,11 @@ html.exploding .app {
   z-index: 1;
 }
 
-.boom-flash {
+.boom-glow {
   position: fixed;
   inset: 0;
-  z-index: 20;
-  background: #fff;
+  z-index: 0;
+  background: radial-gradient(circle at var(--x) var(--y), rgb(255 170 70 / 0.5), rgb(255 90 20 / 0.22) 30%, transparent 70%);
   pointer-events: none;
 }
 
@@ -528,9 +528,9 @@ html.exploding .app {
   z-index: 21;
   width: 40vmin;
   height: 40vmin;
-  border: 24px solid var(--entered);
+  border: 14px solid rgb(255 180 90 / 0.7);
   border-radius: 50%;
-  box-shadow: 0 0 40px var(--entered), inset 0 0 40px var(--entered);
+  box-shadow: 0 0 30px rgb(255 130 40 / 0.6), inset 0 0 30px rgb(255 130 40 / 0.6);
   pointer-events: none;
 }
 
